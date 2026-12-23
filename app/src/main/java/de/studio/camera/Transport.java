@@ -11,20 +11,34 @@ final class Transport {
     private static final int VIDEO = 256, AUDIO = 257;
     private final int[] continuity = new int[4097];
     private final Set<Client> clients = new HashSet<>();
-    private boolean closed;
-    private long epoch = System.nanoTime();
+    private boolean closed, keyRequested;
+    private long lastKeyRequestUs;
+    private final long epoch = System.nanoTime();
     long nowUs() { return (System.nanoTime() - epoch) / 1000 + 1_000_000; }
 
+    record Chunk(byte[] data, long queuedUs) {}
     static final class Client {
-        final ArrayBlockingQueue<byte[]> packets = new ArrayBlockingQueue<>(96);
+        final ArrayBlockingQueue<Chunk> packets = new ArrayBlockingQueue<>(48);
         boolean waiting = true;
-        void end() { packets.clear(); packets.offer(new byte[0]); }
+        void end() { packets.clear(); packets.offer(new Chunk(new byte[0],0)); }
     }
     synchronized Client join() {
         Client client = new Client();
         if (closed) client.end();
-        else clients.add(client);
+        else {
+            clients.add(client);
+            keyRequested = true;
+        }
         return client;
+    }
+    // Coalesce requests so a slow viewer cannot force every frame to be an IDR.
+    synchronized boolean takeKeyRequest() {
+        if (!keyRequested || clients.isEmpty()) return false;
+        long now = nowUs();
+        if (now - lastKeyRequestUs < 250_000) return false;
+        lastKeyRequestUs = now;
+        keyRequested = false;
+        return true;
     }
     synchronized void leave(Client client) { clients.remove(client); }
     synchronized void close() {
@@ -91,13 +105,19 @@ final class Transport {
             first = false;
             offset += length;
         }
-        byte[] data = out.toByteArray();
+        Chunk chunk = new Chunk(out.toByteArray(), nowUs());
+        if (key) keyRequested = false;
         for (Client client : clients) {
-            if (key) client.waiting = false;
-            if (!client.waiting && !client.packets.offer(data)) {
+            // Drop only this client's backlog. Resume with complete video and audio.
+            Chunk oldest = client.packets.peek();
+            if (oldest != null && (chunk.queuedUs() - oldest.queuedUs() > 250_000
+                    || client.packets.remainingCapacity() == 0)) {
                 client.packets.clear();
                 client.waiting = true;
+                if (!key) keyRequested = true;
             }
+            if (key) client.waiting = false;
+            if (!client.waiting) client.packets.offer(chunk);
         }
     }
 }

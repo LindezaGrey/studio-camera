@@ -96,11 +96,12 @@ final class WebServer extends Thread {
             if (route.equals(path) && (method.equals("GET") || method.equals("HEAD"))) {
                 header(out,200,"video/mp2t",-1);
                 if (method.equals("HEAD")) return;
+                s.setSendBufferSize(128 * 1024);
                 Transport.Client client = studio.mux.join();
                 try {
-                    byte[] data;
-                    while ((data = client.packets.poll(20,TimeUnit.SECONDS))!=null && data.length>0)
-                        out.write(data);
+                    Transport.Chunk chunk;
+                    while ((chunk = client.packets.poll(20,TimeUnit.SECONDS))!=null && chunk.data().length>0)
+                        out.write(chunk.data());
                 } finally { studio.mux.leave(client); }
                 return;
             }

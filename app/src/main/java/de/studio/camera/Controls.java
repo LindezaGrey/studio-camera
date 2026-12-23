@@ -139,7 +139,8 @@ final class Controls {
         int maxBitrate = video == null ? 50 : Math.min(100,video.getBitrateRange().getUpper()/1000000);
         slider("bitrate", "Bitrate", 1, Math.max(1,maxBitrate), 1, 6, "Mbit/s");
         microphones();
-        if (audioAllowed) choices("direction","Mikrofonrichtung","Automatisch","Zum Display","Zur Rückseite","Extern");
+        if (audioAllowed) choices("direction","Mikrofonrichtung","Standard",
+                "Stimme vor dem Display","Stimme vor der Rückkamera","Externes Mikrofon");
 
         group = "Bild";
         choices("rotation", "Drehung", "0°", "90°", "180°", "270°");

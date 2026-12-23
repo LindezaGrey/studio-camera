@@ -9,7 +9,18 @@
 <script defer src="/app.js"></script>
 <header><div class="wrap">
   <div class="brand"><i></i>Studio Camera</div>
-  <div id="status" role="status">Bereit</div>
+  <div class="indicators">
+    <div id="battery" role="img" aria-label="Smartphone-Akku" hidden>
+      <svg viewBox="0 0 28 16" aria-hidden="true">
+        <rect x="1" y="1" width="23" height="14" rx="2.5"/>
+        <path d="M27 6v4"/>
+        <rect id="charge" x="3.5" y="3.5" width="0" height="9" rx="1"/>
+      </svg>
+      <span></span>
+      <svg class="bolt" viewBox="0 0 12 18" aria-hidden="true"><path d="M7.5 0 0 10h5L4 18l8-11H7Z"/></svg>
+    </div>
+    <div id="status" role="status">Bereit</div>
+  </div>
 </div></header>
 <main class="wrap">
   <form id="pair">
@@ -50,8 +61,11 @@
           <ol>
             <li>Wähle unter „Quellen“ die Taste „+“ und dann „Medienquelle“.</li>
             <li>Deaktiviere „Lokale Datei“. Füge die URL unter „Eingabe“ ein.</li>
-            <li>Gib als Eingabeformat <code>mpegts</code> ein. Klicke auf „OK“.</li>
+            <li>Gib als Eingabeformat <code>mpegts</code> ein.</li>
+            <li>Für einen schnelleren Start wähle 2 MB Netzwerkpufferung und kopiere die Werte unten in „FFmpeg-Optionen“. Klicke auf „OK“.</li>
           </ol>
+          <label for="options">FFmpeg-Optionen</label>
+          <div class="row"><input id="options" readonly spellcheck="false" value="analyzeduration=100000 probesize=131072"><button id="copyOptions" class="primary" aria-label="FFmpeg-Optionen kopieren">Kopieren</button></div>
           <p>Die URL gibt Zugriff auf Bild und Ton. Verwende sie nur im vertrauten Netzwerk.</p>
         </details>
       </div>

@@ -14,6 +14,7 @@ import java.util.function.Consumer;
 final class Studio {
     final Handler handler;
     final Transport mux = new Transport();
+    private final Context context;
     private final CameraManager manager;
     private final AudioManager audio;
     private final boolean allowSound;
@@ -31,8 +32,11 @@ final class Studio {
     private double fps;
     private Integer iso;
     private Long shutter;
+    private Integer batteryPercent;
+    private boolean charging, watchingBattery;
 
     Studio(Context context, Handler handler, boolean allowSound, Consumer<String> fatal) {
+        this.context = context.getApplicationContext();
         this.handler = handler;
         manager = context.getSystemService(CameraManager.class);
         audio = context.getSystemService(AudioManager.class);
@@ -40,6 +44,18 @@ final class Studio {
         prefs = context.getSharedPreferences("studio",0);
         this.fatal = fatal;
     }
+
+    private final BroadcastReceiver battery = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            int level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+            int scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
+            boolean present = intent.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true);
+            batteryPercent = present && scale > 0 && level >= 0 && level <= scale
+                    ? Math.round(100f * level / scale) : null;
+            charging = intent.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
+                    == BatteryManager.BATTERY_STATUS_CHARGING;
+        }
+    };
 
     private final AudioDeviceCallback devices = new AudioDeviceCallback() {
         public void onAudioDevicesAdded(AudioDeviceInfo[] added) { refresh(); }
@@ -61,6 +77,8 @@ final class Studio {
         sound.direction = controls.num("direction");
         sound.start();
         audio.registerAudioDeviceCallback(devices,handler);
+        context.registerReceiver(battery, new IntentFilter(Intent.ACTION_BATTERY_CHANGED), null, handler);
+        watchingBattery = true;
         open();
     }
 
@@ -146,6 +164,7 @@ final class Studio {
     JSONObject state() throws Exception {
         android.util.Size outputSize = video == null ? null : video.encodedSize();
         return new JSONObject().put("values",controls.values).put("fields",new JSONArray(controls.fields.values()))
+                .put("batteryPercent",batteryPercent).put("charging",charging)
                 .put("outputSize",outputSize == null ? null : outputSize.toString())
                 .put("ready",ready).put("generation",generation).put("fps",fps).put("iso",iso).put("time",shutter)
                 .put("level",sound.level).put("warning", warning.isEmpty() ? (allowSound ? sound.warning :
@@ -228,6 +247,7 @@ final class Studio {
     }
     void close() {
         closed = true;
+        if (watchingBattery) context.unregisterReceiver(battery);
         audio.unregisterAudioDeviceCallback(devices);
         mux.close();
         if (sound != null) sound.stopped = true;

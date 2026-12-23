@@ -12,6 +12,16 @@ header .wrap,.heading,.row,.tools,#strip,.brand,#status,summary{display:flex;ali
 header .wrap{height:74px}
 .brand{font-size:19px;font-weight:800;letter-spacing:-.04em}
 .brand i{width:24px;height:24px;background:var(--accent);display:block}
+.indicators,#battery{display:flex;align-items:center}
+.indicators{gap:18px;flex-wrap:wrap-reverse;justify-content:flex-end;row-gap:2px}
+#battery{gap:7px;white-space:nowrap;font-size:13px;font-variant-numeric:tabular-nums;color:var(--muted);padding-right:18px;border-right:1px solid var(--line)}
+#battery svg{width:25px;height:15px;stroke-width:1.6}
+#charge,#battery .bolt{fill:currentColor;stroke:none}
+#battery .bolt{display:none;width:11px;margin-left:-3px}
+#battery.charging .bolt{display:block}
+#battery.charging{color:var(--jade)}
+#battery.low{color:var(--accent)}
+#battery.critical{color:#fa919e}
 #status{font-size:13px;color:var(--muted);gap:9px}
 #status:before{content:'';width:8px;height:8px;background:currentColor;border-radius:50%}
 #status.live{color:var(--jade)}
@@ -45,7 +55,7 @@ dialog::backdrop{background:#000a}
 #desk{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(355px,1fr);gap:clamp(26px,4vw,64px);padding:40px 0 64px;align-items:start}
 #monitor{position:sticky;top:24px}
 .heading{margin-bottom:24px;min-height:52px}
-#format,#readings,#url{font:13px/1.5 var(--mono);color:var(--muted)}
+#format,#readings,.obs input{font:13px/1.5 var(--mono);color:var(--muted)}
 #screen{position:relative;display:grid;place-items:center;aspect-ratio:16/9;background:#050609;overflow:hidden}
 video{position:absolute;width:100%;height:100%;object-fit:contain}
 #overlay,#restart{position:relative}
@@ -77,8 +87,10 @@ details[open]>summary:after{content:'−'}
 .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:20px;background:var(--surface);margin-bottom:18px;clip-path:var(--cut)}
 .field{grid-column:span 2;min-width:0}
 .field.half{grid-column:span 1}
+#directionHelp{display:block;color:var(--muted);font-size:12px;line-height:1.55;margin-top:8px}
 label,.label{display:block;color:var(--muted);font-size:13px;font-weight:600;margin-bottom:7px}
 .obs label{font-size:16px;color:var(--ink);margin-bottom:10px}
+.obs details label{font-size:13px;margin:16px 0 6px}
 input[type=range]{padding:0;min-height:34px;background:transparent;cursor:pointer}
 input[type=number]{font:14px var(--mono);padding:6px;min-height:36px;width:105px}
 .value{font-size:12px;display:flex;align-items:center;gap:5px}
@@ -88,3 +100,4 @@ input[type=number]{font:14px var(--mono);padding:6px;min-height:36px;width:105px
 @media(max-width:1050px){.wrap{width:calc(100% - 48px)}#desk{gap:28px}#readings{font-size:12px}}
 @media(max-width:850px){#desk{grid-template-columns:1fr;padding-top:24px}#monitor{position:static}.heading{margin-bottom:12px}header .wrap{height:62px}.wrap{width:min(680px,100% - 36px)}}
 @media(max-width:500px){#strip{padding:3px 8px 3px 12px}.tools{gap:0}meter{width:38px}#format{font-size:11px}.fields{padding:16px;gap:14px}.brand{font-size:16px;gap:8px}.brand i{width:18px;height:18px}#status{font-size:12px}#strip{gap:5px}#readings{font-size:11px}.obs{margin-top:18px}#desk{gap:18px}select{padding:9px 6px}}
+@media(max-width:500px){.brand{white-space:nowrap}.indicators{column-gap:10px}#battery{font-size:12px;padding-right:10px;gap:5px}#battery svg{width:22px}#status{gap:6px}}

@@ -12,6 +12,8 @@ Studio Camera überträgt Bild und Ton vom Android-Smartphone an OBS. Die App be
 4. Öffne die angezeigte HTTP-Adresse am Rechner in Chrome oder Edge. Gib die sechsstellige PIN ein.
 5. Tippe zum Beenden auf **Stream stoppen**. Damit schließt die App auch den Webserver.
 
+Nach der PIN-Eingabe zeigt die Webseite den Akkustand des Smartphones neben „Live“ an. Ein Blitz zeigt den Ladevorgang an. Im Akkubetrieb wird die Anzeige ab 20 % goldgelb und ab 10 % rot.
+
 ## OBS einrichten
 
 1. Klicke auf der Webseite unter **OBS-Medienquelle** auf **Kopieren**.
@@ -21,6 +23,8 @@ Studio Camera überträgt Bild und Ton vom Android-Smartphone an OBS. Die App be
 5. Prüfe das Bild in der OBS-Vorschau und den Pegel im Audiomixer.
 
 OBS empfängt H.264-Video und AAC-Ton mit 48 kHz in einem MPEG-Transportstrom. Der Lautsprecher in der Webvorschau steuert nur den Ton am Browser. Wähle unter **Quelle → Mikrofon** den Eintrag **Stumm**, um auch den Ton in OBS zu unterbrechen.
+
+Für einen schnelleren Start der Medienquelle verwende **2 MB Netzwerkpufferung**. Trage unter **FFmpeg-Optionen** `analyzeduration=100000 probesize=131072` ein. Die Werte verkürzen die Analyse beim Öffnen. Falls OBS eine Ton- oder Bildspur überspringt, leere das Feld. Bei stockendem WLAN reduziere die Bitrate und schließe die Webvorschau nach der Einrichtung.
 
 Verwende ein vertrautes Netzwerk. HTTP überträgt Bild, Ton und Steuerdaten im Klartext. Jede Person mit der Stream-URL im Netzwerk kann Bild und Ton empfangen. Halte die URL privat. Die PIN wechselt bei jedem Start. Die Stream-URL bleibt bei gleicher IP-Adresse und Installation gültig. Eine feste DHCP-Zuordnung für das Smartphone hält die IP-Adresse konstant.
 
@@ -35,6 +39,15 @@ Verwende ein vertrautes Netzwerk. HTTP überträgt Bild, Ton und Steuerdaten im 
 Die App fragt die Funktionen über Android Camera2 und die verfügbaren Audioeingänge über Android AudioManager ab. Die Auswahl hängt vom Smartphone, der Kamera und dem Videoformat ab. Android bestimmt die nutzbaren Mikrofonrouten. Die Anzeige unter der Vorschau enthält die von der Kamera gemeldeten Werte für ISO und Verschlusszeit.
 
 Die App speichert die Einstellungen lokal. **Zurücksetzen** stellt die Kamerawerte wieder her und behält die Mikrofonwahl bei.
+
+## Mikrofon einstellen
+
+Unter **Mikrofon** wählst du den Audioeingang. Unter **Mikrofonrichtung** gibst du Android einen Hinweis zur Tonverarbeitung. Die Wirkung hängt vom Gerät und vom gewählten Eingang ab.
+
+- **Standard** überlässt die Tonaufnahme dem Smartphone.
+- **Stimme vor dem Display** passt, wenn du beim Sprechen auf das Display schaust.
+- **Stimme vor der Rückkamera** passt, wenn die Hauptkamera auf dich zeigt.
+- **Externes Mikrofon** passt zum Beispiel für ein USB-Mikrofon. Wähle es zuerst unter **Mikrofon** aus.
 
 ## Bei Verbindungsproblemen
 
@@ -53,7 +66,7 @@ git push origin v1.0.0
 
 GitHub Actions prüft den Code mit Android Lint und baut die APK. Ein separater Job signiert die APK und prüft das Zertifikat der ersten Version. GitHub veröffentlicht `Studio-Camera.apk` und `Studio-Camera.apk.sha256` im Release. Ein Tag wie `v1.1.0-rc.1` erstellt eine Vorabversion.
 
-Aus `v1.0.0` wird der Android-Versionsname `1.0.0`. Der Versionscode entspricht der Nummer des Workflow-Laufs plus zwei. Die lokal signierten Versionen 1.0 und 1.0.1 verwenden die Codes 1 und 2.
+Aus `v1.0.0` wird der Android-Versionsname `1.0.0`. Der Versionscode entspricht der Nummer des Workflow-Laufs plus drei. Die lokal signierten Versionen 1.0 bis 1.0.2 verwenden die Codes 1 bis 3.
 
 ### Signatur einrichten
 
@@ -79,7 +92,7 @@ Verwende für ein lokales Update den ursprünglichen Schlüssel mit Alias `studi
 ```sh
 export STUDIO_KEYSTORE="$HOME/.android/studio-camera/release.jks"
 export STUDIO_PASSWORD="$(cat "$HOME/.android/studio-camera/password")"
-./gradlew assembleRelease -PstudioVersionName=1.0.2 -PstudioVersionCode=3
+./gradlew assembleRelease -PstudioVersionName=1.0.3 -PstudioVersionCode=4
 cp app/build/outputs/apk/release/app-release.apk Studio-Camera.apk
 unset STUDIO_PASSWORD
 ```

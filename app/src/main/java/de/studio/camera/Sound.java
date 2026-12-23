@@ -37,7 +37,7 @@ final class Sound extends Thread {
                     AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min*2, 8192));
             if (device != null && !record.setPreferredDevice(device)) throw new IllegalStateException();
             if (preferredDirection != 0 && !record.setPreferredMicrophoneDirection(preferredDirection))
-                warning = "Android verwendet die automatische Mikrofonrichtung.";
+                warning = "Android unterstützt diese Richtung für den Eingang nicht. Die Standardaufnahme bleibt aktiv.";
             record.startRecording();
             if (record.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) throw new IllegalStateException();
         } catch (SecurityException e) {

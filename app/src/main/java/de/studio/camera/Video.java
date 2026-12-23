@@ -55,6 +55,8 @@ final class Video {
         format.setInteger(MediaFormat.KEY_BIT_RATE, mbps * 1_000_000);
         format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
         format.setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0);
+        format.setInteger(MediaFormat.KEY_PRIORITY, 0);
+        format.setInteger(MediaFormat.KEY_LATENCY, 1);
         encoder = MediaCodec.createEncoderByType("video/avc");
         output.start();
         encoder.setCallback(callback, new Handler(output.getLooper()));
@@ -137,6 +139,12 @@ final class Video {
             frame.updateTexImage();
             frame.getTransformMatrix(transform);
             if (encoder == null) startEncoder();
+            else if (mux.takeKeyRequest()) {
+                Bundle params = new Bundle();
+                params.putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0);
+                try { encoder.setParameters(params); }
+                catch (RuntimeException ignored) { /* Use the next periodic keyframe. */ }
+            }
             glViewport(0,0,encodedSize.getWidth(),encodedSize.getHeight());
             glUniformMatrix4fv(glGetUniformLocation(program, "m"), 1, false, transform, 0);
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);

@@ -10,6 +10,18 @@ function status(message, style = '') {
   $('#status').textContent = message;
   $('#status').className = style;
 }
+function showBattery(percent, charging) {
+  const battery = $('#battery');
+  battery.hidden = !Number.isInteger(percent) || percent < 0 || percent > 100;
+  if (battery.hidden) return;
+  const label = 'Smartphone-Akku ' + percent + ' %' + (charging ? ' · Lädt' : '');
+  if (battery.title === label) return;
+  battery.title = label;
+  battery.setAttribute('aria-label', label);
+  battery.className = charging ? 'charging' : percent <= 10 ? 'critical' : percent <= 20 ? 'low' : '';
+  $('#charge').setAttribute('width', 18 * percent / 100);
+  $('#battery span').textContent = percent + ' %';
+}
 function stopPlayer() {
   if (player) {
     player.destroy();
@@ -29,8 +41,10 @@ function preview(data) {
   }
   $('#overlay').textContent = 'Vorschau startet …';
   player = mpegts.createPlayer({type:'mpegts', isLive:true, url:location.origin + data.stream}, {
-    enableStashBuffer:false, liveBufferLatencyChasing:true, liveBufferLatencyMaxLatency:1.6,
-    liveBufferLatencyMinRemain:.45, autoCleanupSourceBuffer:true, lazyLoad:false
+    enableStashBuffer:false, autoCleanupSourceBuffer:true, lazyLoad:false,
+    // Catch up gently after small delays. Seek only when the preview falls far behind.
+    liveSync:true, liveSyncMaxLatency:.26, liveSyncTargetLatency:.18, liveSyncPlaybackRate:1.06,
+    liveBufferLatencyChasing:true, liveBufferLatencyMaxLatency:.55, liveBufferLatencyMinRemain:.21
   });
   player.attachMediaElement(video);
   player.load();
@@ -80,6 +94,22 @@ function createField(f, container) {
     for (const [value,name] of Object.entries(f.options)) input.add(new Option(name,value));
     update = v => { input.value = v; };
     box.append(input);
+    if (f.key === 'direction') {
+      const help = document.createElement('small');
+      help.id = 'directionHelp';
+      input.setAttribute('aria-describedby', help.id);
+      box.append(help);
+      const hints = [
+        'Wähle die Seite, von der du sprichst. Bei „Standard“ entscheidet das Smartphone über die Tonaufnahme.',
+        'Für Aufnahmen mit der Frontkamera, wenn du auf das Display schaust.',
+        'Für Aufnahmen mit der Hauptkamera, wenn die Rückseite zu dir zeigt.',
+        'Wähle oben unter „Mikrofon“ den externen Eingang. Diese Einstellung optimiert die Aufnahme dafür.'
+      ];
+      update = v => {
+        input.value = v;
+        if (help.textContent !== hints[v]) help.textContent = hints[v];
+      };
+    }
   } else {
     input = document.createElement('input');
     const scale = document.createElement('input');
@@ -160,6 +190,7 @@ function render(data, force) {
   }
   $('#controls').disabled = $('#reset').disabled = !data.ready;
   status(data.ready ? 'Live' : 'Kamera startet …',data.ready ? 'live' : 'busy');
+  showBattery(data.batteryPercent, data.charging);
   if (Date.now() >= rejectedUntil) warn(data.warning);
   $('#format').textContent = data.outputSize
     ? data.outputSize.replace('x', ' × ') + ' · ' + data.fps.toLocaleString('de-DE') + ' fps'
@@ -202,6 +233,7 @@ async function refresh(key, value) {
       sessionStorage.removeItem('studio');
       session = null;
       stopPlayer();
+      showBattery(null);
       $('#desk').hidden = true;
       $('#pair').hidden = false;
       $('#pin').focus();
@@ -218,6 +250,7 @@ async function refresh(key, value) {
     if (id === requestId) render(data,!!key);
   } catch (e) {
     if (id !== requestId) return;
+    showBattery(null);
     status('Verbindung getrennt','busy');
     if (!$('#pair').hidden) $('#pairError').textContent = 'Prüfe die Verbindung zum Smartphone.';
     $('#controls').disabled = $('#reset').disabled = true;
@@ -243,16 +276,20 @@ $('#pair').onsubmit = async e => {
     $('#pairError').textContent = 'Prüfe die Verbindung zum Smartphone.';
   } finally { $('#pair button').disabled = false; }
 };
-$('#url').onclick = () => $('#url').select();
-$('#copy').onclick = async () => {
-  $('#url').select();
-  try {
-    if (navigator.clipboard) await navigator.clipboard.writeText($('#url').value);
-    else if (!document.execCommand('copy')) throw Error();
-    $('#copy').textContent = 'Kopiert ✓';
-  } catch { $('#copy').textContent = 'Strg/Cmd + C'; }
-  setTimeout(()=>$('#copy').textContent='Kopieren',2200);
-};
+function copyField(input, button) {
+  input.onclick = () => input.select();
+  button.onclick = async () => {
+    input.select();
+    try {
+      if (navigator.clipboard) await navigator.clipboard.writeText(input.value);
+      else if (!document.execCommand('copy')) throw Error();
+      button.textContent = 'Kopiert ✓';
+    } catch { button.textContent = 'Strg/Cmd + C'; }
+    setTimeout(()=>button.textContent='Kopieren',2200);
+  };
+}
+copyField($('#url'), $('#copy'));
+copyField($('#options'), $('#copyOptions'));
 $('#reset').onclick = () => $('#confirm').showModal();
 $('#cancel').onclick = () => $('#confirm').close();
 $('#accept').onclick = () => { $('#confirm').close(); change('reset',1); };
