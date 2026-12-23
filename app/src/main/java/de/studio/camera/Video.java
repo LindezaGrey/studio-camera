@@ -19,9 +19,11 @@ final class Video {
     private SurfaceTexture texture;
     Surface camera;
     private EGLDisplay display = EGL_NO_DISPLAY;
+    private EGLConfig eglConfig;
     private EGLSurface window = EGL_NO_SURFACE;
     private EGLContext context = EGL_NO_CONTEXT;
-    private int program, tex, width, height;
+    private int program, tex, rotation, fps, mbps;
+    private Size cameraSize, encodedSize;
     private byte[] config = new byte[0];
     private final float[] transform = new float[16];
     private final FloatBuffer vertices = ByteBuffer.allocateDirect(64).order(ByteOrder.nativeOrder()).asFloatBuffer();
@@ -34,10 +36,20 @@ final class Video {
         this.failure = failure;
     }
 
-    void open(Size size, int rotation, boolean mirror, int fps, int mbps, Handler handler) throws Exception {
-        width = rotation % 180 == 0 ? size.getWidth() : size.getHeight();
-        height = rotation % 180 == 0 ? size.getHeight() : size.getWidth();
-        MediaFormat format = MediaFormat.createVideoFormat("video/avc", width, height);
+    Size encodedSize() { return encodedSize; }
+
+    // The camera can already exchange the axes in its SurfaceTexture matrix.
+    // In column-major order the first column maps a horizontal texture step.
+    static boolean swapsAxes(float[] matrix, int rotation) {
+        boolean cameraSwaps = Math.abs(matrix[1]) > Math.abs(matrix[0]);
+        boolean userSwaps = rotation % 180 != 0;
+        return cameraSwaps != userSwaps;
+    }
+
+    private void startEncoder() throws java.io.IOException {
+        encodedSize = swapsAxes(transform, rotation)
+                ? new Size(cameraSize.getHeight(), cameraSize.getWidth()) : cameraSize;
+        MediaFormat format = MediaFormat.createVideoFormat("video/avc", encodedSize.getWidth(), encodedSize.getHeight());
         format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
         format.setInteger(MediaFormat.KEY_FRAME_RATE, fps);
         format.setInteger(MediaFormat.KEY_BIT_RATE, mbps * 1_000_000);
@@ -50,16 +62,33 @@ final class Video {
         input = encoder.createInputSurface();
         encoder.start();
 
+        EGLSurface initial = window;
+        window = eglCreateWindowSurface(display, eglConfig, input, new int[]{EGL_NONE}, 0);
+        eglDestroySurface(display, initial);
+        if (window == EGL_NO_SURFACE || !eglMakeCurrent(display, window, window, context))
+            throw new IllegalStateException("EGL encoder surface");
+    }
+
+    void open(Size size, int rotation, boolean mirror, int fps, int mbps, Handler handler) {
+        cameraSize = size;
+        this.rotation = rotation;
+        this.fps = fps;
+        this.mbps = mbps;
         display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
         eglInitialize(display, null, 0, null, 0);
         EGLConfig[] configs = new EGLConfig[1];
         int[] attrs = {EGL_RED_SIZE,8,EGL_GREEN_SIZE,8,EGL_BLUE_SIZE,8,
+                EGL_SURFACE_TYPE,EGL_WINDOW_BIT | EGL_PBUFFER_BIT,
                 EGL_RENDERABLE_TYPE,EGL_OPENGL_ES2_BIT,0x3142,1,EGL_NONE};
-        eglChooseConfig(display, attrs, 0, configs, 0, 1, new int[1], 0);
-        context = eglCreateContext(display, configs[0], EGL_NO_CONTEXT,
+        if (!eglChooseConfig(display, attrs, 0, configs, 0, 1, new int[1], 0) || configs[0] == null)
+            throw new IllegalStateException("EGL config");
+        eglConfig = configs[0];
+        context = eglCreateContext(display, eglConfig, EGL_NO_CONTEXT,
                 new int[]{EGL_CONTEXT_CLIENT_VERSION,2,EGL_NONE}, 0);
-        window = eglCreateWindowSurface(display, configs[0], input, new int[]{EGL_NONE}, 0);
-        if (!eglMakeCurrent(display, window, window, context)) throw new IllegalStateException("EGL");
+        // Read the first frame's transform before choosing the encoder dimensions.
+        window = eglCreatePbufferSurface(display, eglConfig, new int[]{EGL_WIDTH,1,EGL_HEIGHT,1,EGL_NONE}, 0);
+        if (window == EGL_NO_SURFACE || !eglMakeCurrent(display, window, window, context))
+            throw new IllegalStateException("EGL initialization");
         program = glCreateProgram();
         shader(GL_VERTEX_SHADER, "attribute vec2 p,t; uniform mat4 m; varying vec2 uv;" +
                 "void main(){gl_Position=vec4(p,0.,1.);uv=(m*vec4(t,0.,1.)).xy;}");
@@ -107,12 +136,17 @@ final class Video {
         try {
             frame.updateTexImage();
             frame.getTransformMatrix(transform);
-            glViewport(0,0,width,height);
+            if (encoder == null) startEncoder();
+            glViewport(0,0,encodedSize.getWidth(),encodedSize.getHeight());
             glUniformMatrix4fv(glGetUniformLocation(program, "m"), 1, false, transform, 0);
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
             EGLExt.eglPresentationTimeANDROID(display, window, mux.nowUs() * 1000);
             if (!eglSwapBuffers(display, window)) throw new IllegalStateException();
-        } catch (RuntimeException e) { failure.accept("Bildübertragung fehlgeschlagen."); }
+        } catch (java.io.IOException | RuntimeException e) {
+            closed = true;
+            android.util.Log.e("Studio","Video output",e);
+            failure.accept("Bildübertragung fehlgeschlagen.");
+        }
     }
 
     private final MediaCodec.Callback callback = new MediaCodec.Callback() {

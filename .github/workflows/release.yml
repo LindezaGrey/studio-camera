@@ -29,10 +29,10 @@ jobs:
       - name: Build and lint
         run: |
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
-          # The original sideloaded APK has versionCode 1.
+          # The sideloaded APKs use version codes 1 and 2.
           ./gradlew --no-daemon lintRelease assembleRelease \
             "-PstudioVersionName=${GITHUB_REF_NAME#v}" \
-            "-PstudioVersionCode=$((GITHUB_RUN_NUMBER + 1))"
+            "-PstudioVersionCode=$((GITHUB_RUN_NUMBER + 2))"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

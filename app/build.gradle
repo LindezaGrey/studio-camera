@@ -7,8 +7,8 @@ android {
         applicationId 'de.studio.camera'
         minSdk 30
         targetSdk 35
-        versionCode providers.gradleProperty('studioVersionCode').getOrElse('1').toInteger()
-        versionName providers.gradleProperty('studioVersionName').getOrElse('1.0')
+        versionCode providers.gradleProperty('studioVersionCode').getOrElse('2').toInteger()
+        versionName providers.gradleProperty('studioVersionName').getOrElse('1.0.1')
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

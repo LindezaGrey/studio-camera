@@ -144,7 +144,9 @@ final class Studio {
     }
 
     JSONObject state() throws Exception {
+        android.util.Size outputSize = video == null ? null : video.encodedSize();
         return new JSONObject().put("values",controls.values).put("fields",new JSONArray(controls.fields.values()))
+                .put("outputSize",outputSize == null ? null : outputSize.toString())
                 .put("ready",ready).put("generation",generation).put("fps",fps).put("iso",iso).put("time",shutter)
                 .put("level",sound.level).put("warning", warning.isEmpty() ? (allowSound ? sound.warning :
                         "Für Ton erlaube den Mikrofonzugriff auf dem Smartphone und starte den Stream erneut.") : warning);

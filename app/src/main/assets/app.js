@@ -161,9 +161,9 @@ function render(data, force) {
   $('#controls').disabled = $('#reset').disabled = !data.ready;
   status(data.ready ? 'Live' : 'Kamera startet …',data.ready ? 'live' : 'busy');
   if (Date.now() >= rejectedUntil) warn(data.warning);
-  const size = v.size.split('x');
-  if (v.rotation % 2) size.reverse();
-  $('#format').textContent = size.join(' × ') + ' · ' + data.fps.toLocaleString('de-DE') + ' fps';
+  $('#format').textContent = data.outputSize
+    ? data.outputSize.replace('x', ' × ') + ' · ' + data.fps.toLocaleString('de-DE') + ' fps'
+    : '';
   $('#readings').textContent = [
     data.iso && 'ISO '+data.iso, data.time && (data.time < 1e9 ? '1/'+Math.round(1e9/data.time)+' s' : data.time/1e9+' s'),
     v.bitrate+' Mbit/s'

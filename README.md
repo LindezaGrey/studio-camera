@@ -27,7 +27,7 @@ Verwende ein vertrautes Netzwerk. HTTP überträgt Bild, Ton und Steuerdaten im 
 ## Kamera einstellen
 
 - **Quelle** enthält Kamera, Objektiv, Auflösung, Bildrate, Bitrate und Audioeingang.
-- **Bild** enthält Drehung, Spiegelung, Zoom, Licht und Fokus. Die Drehung wirkt auch auf das Bild in OBS.
+- **Bild** enthält Drehung, Spiegelung, Zoom, Licht und Fokus. Die App berücksichtigt die Drehung der Kamera und die gewählte Drehung. Über der Vorschau steht die Ausgabegröße für OBS.
 - **Belichtung** enthält die Automatik und die manuellen Einstellungen. Wähle **Manuell** für ISO und Verschlusszeit. 20 ms entsprechen 1/50 s. Lange Belichtungen reduzieren die Bildrate.
 - **Farbe** enthält Weißabgleich, Verstärkung, Farbeffekte und Tonwertkurven.
 - **Verarbeitung** enthält unter anderem Stabilisierung, Rauschfilter und Schärfung.
@@ -53,7 +53,7 @@ git push origin v1.0.0
 
 GitHub Actions prüft den Code mit Android Lint und baut die APK. Ein separater Job signiert die APK und prüft das Zertifikat der ersten Version. GitHub veröffentlicht `Studio-Camera.apk` und `Studio-Camera.apk.sha256` im Release. Ein Tag wie `v1.1.0-rc.1` erstellt eine Vorabversion.
 
-Aus `v1.0.0` wird der Android-Versionsname `1.0.0`. Der Versionscode entspricht der Nummer des Workflow-Laufs plus eins. Die erste lokal signierte APK hat den Versionscode 1.
+Aus `v1.0.0` wird der Android-Versionsname `1.0.0`. Der Versionscode entspricht der Nummer des Workflow-Laufs plus zwei. Die lokal signierten Versionen 1.0 und 1.0.1 verwenden die Codes 1 und 2.
 
 ### Signatur einrichten
 
@@ -79,7 +79,7 @@ Verwende für ein lokales Update den ursprünglichen Schlüssel mit Alias `studi
 ```sh
 export STUDIO_KEYSTORE="$HOME/.android/studio-camera/release.jks"
 export STUDIO_PASSWORD="$(cat "$HOME/.android/studio-camera/password")"
-./gradlew assembleRelease -PstudioVersionName=1.0.0 -PstudioVersionCode=2
+./gradlew assembleRelease -PstudioVersionName=1.0.2 -PstudioVersionCode=3
 cp app/build/outputs/apk/release/app-release.apk Studio-Camera.apk
 unset STUDIO_PASSWORD
 ```
