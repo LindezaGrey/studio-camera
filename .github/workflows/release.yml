@@ -3,22 +3,35 @@ name: Android release
 on:
   push:
     tags: ['**']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to release with this workflow
+        required: true
+        type: string
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 permissions:
   contents: read
 
 concurrency:
-  group: android-release-${{ github.ref }}
+  group: android-release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   build:
-    if: github.event.created && !github.event.deleted
+    if: github.event_name == 'workflow_dispatch' || (github.event.created && !github.event.deleted)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
+      - name: Validate release tag
+        run: git check-ref-format "refs/tags/$RELEASE_TAG"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
           persist-credentials: false
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -26,12 +39,17 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Prepare Android SDK
+        run: |
+          if [[ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/aapt2" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          fi
+
       - name: Build and lint
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
           # The sideloaded APKs use version codes 1 through 3.
           ./gradlew --no-daemon lintRelease assembleRelease \
-            "-PstudioVersionName=${GITHUB_REF_NAME#v}" \
+            "-PstudioVersionName=${RELEASE_TAG#v}" \
             "-PstudioVersionCode=$((GITHUB_RUN_NUMBER + 3))"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -55,8 +73,11 @@ jobs:
 
       - name: Prepare Android signing tools
         run: |
-          sdkmanager "build-tools;35.0.0"
-          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          if [[ ! -x "$tools/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0"
+          fi
+          echo "$tools" >> "$GITHUB_PATH"
 
       - name: Sign APK and verify update compatibility
         env:
@@ -83,9 +104,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           flags=()
-          if [[ "$GITHUB_REF_NAME" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+- ]]; then
+          if [[ "$RELEASE_TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+- ]]; then
             flags+=(--prerelease)
           fi
           gh release create --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Studio Camera $GITHUB_REF_NAME" --generate-notes \
-            "${flags[@]}" -- "$GITHUB_REF_NAME" Studio-Camera.apk Studio-Camera.apk.sha256
+            --title "Studio Camera $RELEASE_TAG" --generate-notes \
+            "${flags[@]}" -- "$RELEASE_TAG" Studio-Camera.apk Studio-Camera.apk.sha256

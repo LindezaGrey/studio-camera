@@ -64,6 +64,8 @@ git tag -a v1.0.0 -m "Studio Camera 1.0.0"
 git push origin v1.0.0
 ```
 
+Falls der Build eines Tags fehlschlägt, kannst du nach einer Korrektur des Workflows auf `main` denselben Tag erneut bauen. Öffne [Android release](https://github.com/LindezaGrey/studio-camera/actions/workflows/release.yml) und wähle **Run workflow**. Wähle den Branch `main` und gib den vorhandenen Tag ein. GitHub verwendet den Workflow von `main` und den Quellcode des Tags.
+
 GitHub Actions prüft den Code mit Android Lint und baut die APK. Ein separater Job signiert die APK und prüft das Zertifikat der ersten Version. GitHub veröffentlicht `Studio-Camera.apk` und `Studio-Camera.apk.sha256` im Release. Ein Tag wie `v1.1.0-rc.1` erstellt eine Vorabversion.
 
 Aus `v1.0.0` wird der Android-Versionsname `1.0.0`. Der Versionscode entspricht der Nummer des Workflow-Laufs plus drei. Die lokal signierten Versionen 1.0 bis 1.0.2 verwenden die Codes 1 bis 3.
