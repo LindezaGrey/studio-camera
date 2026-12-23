@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio Camera</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<script defer src="/mpegts.js"></script>
+<script defer src="/app.js"></script>
+<header><div class="wrap">
+  <div class="brand"><i></i>Studio Camera</div>
+  <div id="status" role="status">Bereit</div>
+</div></header>
+<main class="wrap">
+  <form id="pair">
+    <h1>Kamera verbinden<span>.</span></h1>
+    <p>Gib die sechsstellige PIN ein, die auf dem Smartphone unter der Webadresse steht.</p>
+    <label for="pin">PIN</label>
+    <input id="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="000000" required autofocus>
+    <button class="primary">Verbinden <span aria-hidden="true">→</span></button>
+    <p role="alert" id="pairError"></p>
+  </form>
+  <div id="desk" hidden>
+    <section id="monitor">
+      <div class="heading">
+        <h1>Vorschau<span>.</span></h1>
+        <span id="format"></span>
+      </div>
+      <div id="screen">
+        <video playsinline muted></video>
+        <div id="overlay" role="status">Vorschau startet …</div>
+        <button id="restart" hidden class="primary">Vorschau starten</button>
+      </div>
+      <div id="strip">
+        <span id="readings"></span>
+        <div class="tools">
+          <meter id="meter" min="0" max="1" value="0" title="Mikrofonpegel" aria-label="Mikrofonpegel"></meter>
+          <button id="listen" aria-label="Vorschauton einschalten" title="Vorschauton einschalten">
+            <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="sound" d="m16 10 5 5m0-5-5 5"/></svg>
+          </button>
+          <button id="full" aria-label="Vollbild" title="Vollbild">
+            <svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="obs">
+        <label for="url">OBS-Medienquelle</label>
+        <div class="row"><input id="url" readonly spellcheck="false"><button class="primary" id="copy">Kopieren</button></div>
+        <details><summary>In OBS einrichten</summary>
+          <ol>
+            <li>Wähle unter „Quellen“ die Taste „+“ und dann „Medienquelle“.</li>
+            <li>Deaktiviere „Lokale Datei“. Füge die URL unter „Eingabe“ ein.</li>
+            <li>Gib als Eingabeformat <code>mpegts</code> ein. Klicke auf „OK“.</li>
+          </ol>
+          <p>Die URL gibt Zugriff auf Bild und Ton. Verwende sie nur im vertrauten Netzwerk.</p>
+        </details>
+      </div>
+    </section>
+    <section id="panel">
+      <div class="heading">
+        <h2>Einstellungen<span>.</span></h2>
+        <button id="reset">Zurücksetzen</button>
+      </div>
+      <div id="warning" role="status" hidden></div>
+      <fieldset id="controls" aria-label="Kamera und Ton"></fieldset>
+    </section>
+  </div>
+</main>
+<dialog id="confirm">
+  <h2>Kamera zurücksetzen<span>?</span></h2>
+  <p>Die Kamera übernimmt die Standardwerte. Die Mikrofonwahl bleibt erhalten.</p>
+  <div class="row"><button id="cancel">Abbrechen</button><button id="accept" class="primary">Zurücksetzen</button></div>
+</dialog>
+</html>

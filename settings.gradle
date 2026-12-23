@@ -1,0 +1,10 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+rootProject.name = 'StudioCamera'
+include ':app'
+dependencyResolutionManagement { repositories { google(); mavenCentral() } }

@@ -1,0 +1,234 @@
+package de.studio.camera;
+
+import android.content.*;
+import android.hardware.camera2.*;
+import android.hardware.camera2.params.OutputConfiguration;
+import android.media.*;
+import android.os.*;
+import android.util.Log;
+import org.json.*;
+import java.util.*;
+import java.util.function.Consumer;
+
+// Camera lifecycle and control operations are serialized on the same handler.
+final class Studio {
+    final Handler handler;
+    final Transport mux = new Transport();
+    private final CameraManager manager;
+    private final AudioManager audio;
+    private final boolean allowSound;
+    private final SharedPreferences prefs;
+    private final Consumer<String> fatal;
+    private Controls controls;
+    private CameraDevice camera;
+    private CameraCaptureSession session;
+    private Video video;
+    private Sound sound;
+    private int generation;
+    private String previous, warning = "";
+    private boolean ready, closed, recovering;
+    private long lastFrames, lastCheck;
+    private double fps;
+    private Integer iso;
+    private Long shutter;
+
+    Studio(Context context, Handler handler, boolean allowSound, Consumer<String> fatal) {
+        this.handler = handler;
+        manager = context.getSystemService(CameraManager.class);
+        audio = context.getSystemService(AudioManager.class);
+        this.allowSound = allowSound;
+        prefs = context.getSharedPreferences("studio",0);
+        this.fatal = fatal;
+    }
+
+    private final AudioDeviceCallback devices = new AudioDeviceCallback() {
+        public void onAudioDevicesAdded(AudioDeviceInfo[] added) { refresh(); }
+        public void onAudioDevicesRemoved(AudioDeviceInfo[] removed) { refresh(); }
+        void refresh() {
+            if (closed) return;
+            try {
+                controls.microphones();
+                sound.selected = controls.num("mic");
+            } catch (Exception e) { Log.e("Studio","Audio",e); }
+        }
+    };
+
+    void start() throws Exception {
+        JSONObject saved = new JSONObject(prefs.getString("controls","{}"));
+        saved.remove("torch");
+        controls = new Controls(manager, audio, allowSound, saved);
+        sound = new Sound(mux, audio, controls.num("mic"));
+        sound.direction = controls.num("direction");
+        sound.start();
+        audio.registerAudioDeviceCallback(devices,handler);
+        open();
+    }
+
+    private void open() {
+        clearVideo();
+        int id = generation;
+        try {
+            video = new Video(mux, message -> handler.post(() -> failed(id, message)));
+            video.open(controls.size(), controls.num("rotation")*90, controls.num("mirror")==1,
+                    controls.fps(),controls.num("bitrate"),handler);
+            manager.openCamera(controls.lens.id(), new CameraDevice.StateCallback() {
+                public void onOpened(CameraDevice device) {
+                    if (generation != id) { device.close(); return; }
+                    camera = device;
+                    try {
+                        OutputConfiguration output = new OutputConfiguration(video.camera);
+                        if (controls.lens.physical()!=null) output.setPhysicalCameraId(controls.lens.physical());
+                        device.createCaptureSessionByOutputConfigurations(Collections.singletonList(output),
+                                sessionCallback(id),handler);
+                    } catch (Exception e) { fail(id,e); }
+                }
+                public void onDisconnected(CameraDevice device) { device.close(); failed(id,"Kamera getrennt."); }
+                public void onError(CameraDevice device, int code) { device.close(); failed(id,"Kamerafehler " + code + "."); }
+            },handler);
+            handler.postDelayed(() -> {
+                if (id == generation && !ready) failed(id,"Die Kamera liefert kein Bild.");
+            },10000);
+        } catch (Exception e) { fail(id,e); }
+    }
+
+    private CameraCaptureSession.StateCallback sessionCallback(int id) {
+        return new CameraCaptureSession.StateCallback() {
+            public void onConfigured(CameraCaptureSession s) {
+                if (generation != id) { s.close(); return; }
+                session = s;
+                try {
+                    repeat();
+                    lastCheck = SystemClock.elapsedRealtime();
+                    lastFrames = 0;
+                    checkFrames(id);
+                } catch (Exception e) { fail(id,e); }
+            }
+            public void onConfigureFailed(CameraCaptureSession s) {
+                failed(id,"Die Kamera unterstützt diese Kombination nicht.");
+            }
+        };
+    }
+
+    private void checkFrames(int id) {
+        if (generation != id) return;
+        long frames = video.frames, now = SystemClock.elapsedRealtime();
+        if (frames > 0 && !ready) {
+            ready = true;
+            previous = null;
+            recovering = false;
+            save();
+        }
+        if (now - lastCheck >= 1000) {
+            fps = Math.round((frames-lastFrames)*10000.0/(now-lastCheck))/10.;
+            lastFrames = frames;
+            lastCheck = now;
+        }
+        handler.postDelayed(() -> checkFrames(id),ready ? 1000 : 150);
+    }
+
+    private void repeat() throws Exception {
+        CaptureRequest.Builder b = camera.createCaptureRequest(CameraDevice.TEMPLATE_RECORD);
+        b.addTarget(video.camera);
+        controls.apply(b);
+        session.setRepeatingRequest(b.build(),new CameraCaptureSession.CaptureCallback() {
+            public void onCaptureCompleted(CameraCaptureSession s, CaptureRequest r, TotalCaptureResult result) {
+                if (s != session) return;
+                iso = result.get(CaptureResult.SENSOR_SENSITIVITY);
+                shutter = result.get(CaptureResult.SENSOR_EXPOSURE_TIME);
+            }
+        },handler);
+        if (controls.num("focus")==1 || controls.num("focus")==2) {
+            b.set(CaptureRequest.CONTROL_AF_TRIGGER,CaptureRequest.CONTROL_AF_TRIGGER_START);
+            session.capture(b.build(),null,handler);
+        }
+    }
+
+    JSONObject state() throws Exception {
+        return new JSONObject().put("values",controls.values).put("fields",new JSONArray(controls.fields.values()))
+                .put("ready",ready).put("generation",generation).put("fps",fps).put("iso",iso).put("time",shutter)
+                .put("level",sound.level).put("warning", warning.isEmpty() ? (allowSound ? sound.warning :
+                        "Für Ton erlaube den Mikrofonzugriff auf dem Smartphone und starte den Stream erneut.") : warning);
+    }
+
+    void change(String key,String value) throws Exception {
+        if (!ready) throw new IllegalStateException("Start");
+        if (!key.equals("reset") && !controls.valid(key,value)) throw new IllegalArgumentException(key);
+        warning = "";
+        String old = controls.values.toString();
+        try {
+            switch (key) {
+                case "reset", "camera", "size", "rate", "bitrate", "rotation", "mirror" -> {
+                    JSONObject next = new JSONObject(old);
+                    if (key.equals("reset")) next = new JSONObject().put("mic",controls.str("mic")).put("direction",controls.str("direction"));
+                    else {
+                        if (key.equals("camera")) {
+                            next = new JSONObject();
+                            for (String shared : Arrays.asList("mic","direction","size","bitrate","rotation","mirror"))
+                                next.put(shared,controls.str(shared));
+                        }
+                        next.put(key,value);
+                    }
+                    controls = new Controls(manager,audio,allowSound,next);
+                    previous = old;
+                    open();
+                }
+                default -> {
+                    controls.values.put(key,value);
+                    if (key.equals("eis") && !value.equals("0")) controls.values.put("ois","0");
+                    if (key.equals("ois") && !value.equals("0")) controls.values.put("eis","0");
+                    if (key.equals("manual") && value.equals("1")) controls.values.put("scene","0");
+                    if (key.equals("mic")) sound.selected = controls.num(key);
+                    else if (key.equals("direction")) sound.direction = controls.num(key);
+                    else repeat();
+                    save();
+                }
+            }
+        } catch (Exception e) {
+            controls = new Controls(manager,audio,allowSound,new JSONObject(old));
+            if (session != null) repeat();
+            throw e;
+        }
+    }
+
+    private void save() { prefs.edit().putString("controls",controls.values.toString()).apply(); }
+    private void fail(int id,Exception e) {
+        Log.e("Studio","Camera",e);
+        failed(id,"Kamera oder Videoformat nicht verfügbar.");
+    }
+    private void failed(int id,String message) {
+        if (id != generation || closed) return;
+        if (!recovering) {
+            recovering = true;
+            try {
+                JSONObject fallback = new JSONObject(previous == null ? "{}" : previous);
+                fallback.put("mic",controls.str("mic")).put("direction",controls.str("direction"));
+                controls = new Controls(manager,audio,allowSound,fallback);
+                warning = message + " Die Kamera verwendet wieder sichere Einstellungen.";
+                open();
+                return;
+            } catch (Exception e) { Log.e("Studio","Fallback",e); }
+        }
+        fatal.accept(message + " Schließe andere Kamera-Apps und starte den Stream erneut.");
+    }
+
+    private void clearVideo() {
+        generation++;
+        ready = false;
+        fps = 0;
+        iso = null;
+        shutter = null;
+        if (session != null) session.close();
+        if (camera != null) camera.close();
+        if (video != null) video.close();
+        session = null;
+        camera = null;
+        video = null;
+    }
+    void close() {
+        closed = true;
+        audio.unregisterAudioDeviceCallback(devices);
+        mux.close();
+        if (sound != null) sound.stopped = true;
+        clearVideo();
+    }
+}

@@ -1,0 +1,28 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'de.studio.camera'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'de.studio.camera'
+        minSdk 30
+        targetSdk 35
+        versionCode providers.gradleProperty('studioVersionCode').getOrElse('1').toInteger()
+        versionName providers.gradleProperty('studioVersionName').getOrElse('1.0')
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    if (System.getenv('STUDIO_KEYSTORE')) {
+        signingConfigs {
+            localRelease {
+                storeFile file(System.getenv('STUDIO_KEYSTORE'))
+                storePassword System.getenv('STUDIO_PASSWORD')
+                keyAlias 'studio'
+                keyPassword System.getenv('STUDIO_PASSWORD')
+            }
+        }
+        buildTypes.release.signingConfig signingConfigs.localRelease
+    }
+}
