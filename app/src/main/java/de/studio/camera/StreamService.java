@@ -36,8 +36,12 @@ public final class StreamService extends Service {
                 .setContentTitle("Studio Camera").setContentText("Stream aktiv · Zum Stoppen App öffnen")
                 .setOngoing(true).setContentIntent(open).build();
         try {
-            startForeground(1,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA |
-                    (audio ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE : 0));
+            if (Build.VERSION.SDK_INT >= 30) {
+                startForeground(1,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA |
+                        (audio ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE : 0));
+            } else {
+                startForeground(1,notification);
+            }
         } catch (RuntimeException e) {
             fail("Öffne die App und erlaube den Kamerazugriff.");
             return START_NOT_STICKY;

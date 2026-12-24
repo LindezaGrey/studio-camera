@@ -139,13 +139,13 @@ final class Controls {
         int maxBitrate = video == null ? 50 : Math.min(100,video.getBitrateRange().getUpper()/1000000);
         slider("bitrate", "Bitrate", 1, Math.max(1,maxBitrate), 1, 6, "Mbit/s");
         microphones();
-        if (audioAllowed) choices("direction","Mikrofonrichtung","Standard",
+        if (audioAllowed && Build.VERSION.SDK_INT >= 29) choices("direction","Mikrofonrichtung","Standard",
                 "Stimme vor dem Display","Stimme vor der Rückkamera","Externes Mikrofon");
 
         group = "Bild";
         choices("rotation", "Drehung", "0°", "90°", "180°", "270°");
         choices("mirror", "Spiegeln", "Aus","Horizontal");
-        Range<Float> zoom = caps.get(CONTROL_ZOOM_RATIO_RANGE);
+        Range<Float> zoom = Build.VERSION.SDK_INT >= 30 ? caps.get(CONTROL_ZOOM_RATIO_RANGE) : null;
         slider("zoom","Zoom", zoom == null ? 1 : zoom.getLower(),
                 zoom == null ? caps.get(SCALER_AVAILABLE_MAX_DIGITAL_ZOOM) : zoom.getUpper(), .01, 1,"×");
         if (Boolean.TRUE.equals(caps.get(FLASH_INFO_AVAILABLE))) choices("torch","Dauerlicht","Aus","An");
@@ -313,7 +313,7 @@ final class Controls {
             if (num("tone")==3) b.set(CaptureRequest.TONEMAP_GAMMA,decimal("gamma"));
             if (num("tone")==4) b.set(CaptureRequest.TONEMAP_PRESET_CURVE,num("profile"));
         }
-        if (supports(CaptureRequest.CONTROL_ZOOM_RATIO))
+        if (Build.VERSION.SDK_INT >= 30 && supports(CaptureRequest.CONTROL_ZOOM_RATIO))
             b.set(CaptureRequest.CONTROL_ZOOM_RATIO,decimal("zoom"));
         else if (decimal("zoom") > 1) {
             android.graphics.Rect r = new android.graphics.Rect(caps.get(SENSOR_INFO_ACTIVE_ARRAY_SIZE));

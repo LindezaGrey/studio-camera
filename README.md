@@ -1,6 +1,6 @@
 # Studio Camera
 
-Studio Camera überträgt Bild und Ton vom Android-Smartphone an OBS. Die App benötigt Android 11 oder höher. Das Smartphone stellt die Bedienseite und den Stream auf Port 8080 bereit.
+Studio Camera überträgt Bild und Ton vom Android-Smartphone an OBS. Die App benötigt Android 9 oder höher. Das Smartphone stellt die Bedienseite und den Stream auf Port 8080 bereit.
 
 **[Aktuelle APK herunterladen](https://github.com/LindezaGrey/studio-camera/releases/latest/download/Studio-Camera.apk)** · [Alle Releases](https://github.com/LindezaGrey/studio-camera/releases)
 
@@ -24,6 +24,8 @@ Nach der PIN-Eingabe zeigt die Webseite den Akkustand des Smartphones neben „L
 
 OBS empfängt H.264-Video und AAC-Ton mit 48 kHz in einem MPEG-Transportstrom. Der Lautsprecher in der Webvorschau steuert nur den Ton am Browser. Wähle unter **Quelle → Mikrofon** den Eintrag **Stumm**, um auch den Ton in OBS zu unterbrechen.
 
+Unter Android 9 und 10 verwendet die App bei einem ungültigen Bildpuffer des Android-Encoders automatisch [JCodec](app/src/main/assets/jcodec-LICENSE.txt) für H.264. Die Softwarekodierung benötigt mehr Rechenleistung. Wähle bei niedriger Bildrate eine kleinere Auflösung.
+
 Für einen schnelleren Start der Medienquelle verwende **2 MB Netzwerkpufferung**. Trage unter **FFmpeg-Optionen** `analyzeduration=100000 probesize=131072` ein. Die Werte verkürzen die Analyse beim Öffnen. Falls OBS eine Ton- oder Bildspur überspringt, leere das Feld. Bei stockendem WLAN reduziere die Bitrate und schließe die Webvorschau nach der Einrichtung.
 
 Verwende ein vertrautes Netzwerk. HTTP überträgt Bild, Ton und Steuerdaten im Klartext. Jede Person mit der Stream-URL im Netzwerk kann Bild und Ton empfangen. Halte die URL privat. Die PIN wechselt bei jedem Start. Die Stream-URL bleibt bei gleicher IP-Adresse und Installation gültig. Eine feste DHCP-Zuordnung für das Smartphone hält die IP-Adresse konstant.
@@ -42,7 +44,7 @@ Die App speichert die Einstellungen lokal. **Zurücksetzen** stellt die Kamerawe
 
 ## Mikrofon einstellen
 
-Unter **Mikrofon** wählst du den Audioeingang. Unter **Mikrofonrichtung** gibst du Android einen Hinweis zur Tonverarbeitung. Die Wirkung hängt vom Gerät und vom gewählten Eingang ab.
+Unter **Mikrofon** wählst du den Audioeingang. Android 9 bestimmt die Mikrofonrichtung automatisch. Ab Android 10 kannst du unter **Mikrofonrichtung** einen Hinweis zur Tonverarbeitung geben. Die Wirkung hängt vom Gerät und vom gewählten Eingang ab.
 
 - **Standard** überlässt die Tonaufnahme dem Smartphone.
 - **Stimme vor dem Display** passt, wenn du beim Sprechen auf das Display schaust.

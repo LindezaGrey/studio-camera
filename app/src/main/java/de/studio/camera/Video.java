@@ -15,6 +15,7 @@ final class Video {
     private final Transport mux;
     private final Consumer<String> failure;
     private MediaCodec encoder;
+    private SoftwareAvc software;
     private Surface input;
     private SurfaceTexture texture;
     Surface camera;
@@ -54,7 +55,7 @@ final class Video {
         format.setInteger(MediaFormat.KEY_FRAME_RATE, fps);
         format.setInteger(MediaFormat.KEY_BIT_RATE, mbps * 1_000_000);
         format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
-        format.setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0);
+        if (Build.VERSION.SDK_INT >= 29) format.setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0);
         format.setInteger(MediaFormat.KEY_PRIORITY, 0);
         format.setInteger(MediaFormat.KEY_LATENCY, 1);
         encoder = MediaCodec.createEncoderByType("video/avc");
@@ -69,6 +70,31 @@ final class Video {
         eglDestroySurface(display, initial);
         if (window == EGL_NO_SURFACE || !eglMakeCurrent(display, window, window, context))
             throw new IllegalStateException("EGL encoder surface");
+        // On Android 9 and 10, Codec2 can create a 1x1 surface. Submitting a
+        // frame to it can crash the media service. Check before the first swap.
+        if (Build.VERSION.SDK_INT <= 29) {
+            int[] size = new int[2];
+            if (eglQuerySurface(display,window,EGL_WIDTH,size,0) &&
+                    eglQuerySurface(display,window,EGL_HEIGHT,size,1) && (size[0] < 2 || size[1] < 2)) {
+                startSoftwareEncoder();
+            }
+        }
+    }
+
+    private void startSoftwareEncoder() {
+        EGLSurface offscreen = eglCreatePbufferSurface(display,eglConfig,new int[]{
+                EGL_WIDTH,encodedSize.getWidth(), EGL_HEIGHT,encodedSize.getHeight(), EGL_NONE},0);
+        if (offscreen == EGL_NO_SURFACE || !eglMakeCurrent(display,offscreen,offscreen,context)) {
+            if (offscreen != EGL_NO_SURFACE) eglDestroySurface(display,offscreen);
+            throw new IllegalStateException("EGL fallback");
+        }
+        eglDestroySurface(display,window);
+        window = offscreen;
+        input.release();
+        input = null;
+        encoder.release();
+        encoder = null;
+        software = new SoftwareAvc(encodedSize, fps, mbps);
     }
 
     void open(Size size, int rotation, boolean mirror, int fps, int mbps, Handler handler) {
@@ -138,8 +164,8 @@ final class Video {
         try {
             frame.updateTexImage();
             frame.getTransformMatrix(transform);
-            if (encoder == null) startEncoder();
-            else if (mux.takeKeyRequest()) {
+            if (encoder == null && software == null) startEncoder();
+            else if (encoder != null && mux.takeKeyRequest()) {
                 Bundle params = new Bundle();
                 params.putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0);
                 try { encoder.setParameters(params); }
@@ -148,6 +174,11 @@ final class Video {
             glViewport(0,0,encodedSize.getWidth(),encodedSize.getHeight());
             glUniformMatrix4fv(glGetUniformLocation(program, "m"), 1, false, transform, 0);
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+            if (software != null) {
+                software.send(mux);
+                frames++;
+                return;
+            }
             EGLExt.eglPresentationTimeANDROID(display, window, mux.nowUs() * 1000);
             if (!eglSwapBuffers(display, window)) throw new IllegalStateException();
         } catch (java.io.IOException | RuntimeException e) {

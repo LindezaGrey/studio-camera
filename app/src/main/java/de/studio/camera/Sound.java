@@ -1,6 +1,7 @@
 package de.studio.camera;
 
 import android.media.*;
+import android.os.Build;
 import android.os.Process;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
@@ -36,7 +37,8 @@ final class Sound extends Thread {
             record = new AudioRecord(MediaRecorder.AudioSource.CAMCORDER, RATE,
                     AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min*2, 8192));
             if (device != null && !record.setPreferredDevice(device)) throw new IllegalStateException();
-            if (preferredDirection != 0 && !record.setPreferredMicrophoneDirection(preferredDirection))
+            if (Build.VERSION.SDK_INT >= 29 && preferredDirection != 0
+                    && !record.setPreferredMicrophoneDirection(preferredDirection))
                 warning = "Android unterstützt diese Richtung für den Eingang nicht. Die Standardaufnahme bleibt aktiv.";
             record.startRecording();
             if (record.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) throw new IllegalStateException();
