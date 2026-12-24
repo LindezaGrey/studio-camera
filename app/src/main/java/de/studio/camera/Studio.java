@@ -13,7 +13,8 @@ import java.util.function.Consumer;
 // Camera lifecycle and control operations are serialized on the same handler.
 final class Studio {
     final Handler handler;
-    final Transport mux = new Transport();
+    final Transport mux;
+    private final Recordings recordings;
     private final Context context;
     private final CameraManager manager;
     private final AudioManager audio;
@@ -35,7 +36,9 @@ final class Studio {
     private Integer batteryPercent;
     private boolean charging, watchingBattery;
 
-    Studio(Context context, Handler handler, boolean allowSound, Consumer<String> fatal) {
+    Studio(Context context, Handler handler, boolean allowSound, Recordings recordings, Consumer<String> fatal) {
+        this.recordings = recordings;
+        mux = new Transport(recordings);
         this.context = context.getApplicationContext();
         this.handler = handler;
         manager = context.getSystemService(CameraManager.class);
@@ -171,9 +174,23 @@ final class Studio {
                         "Für Ton erlaube den Mikrofonzugriff auf dem Smartphone und starte den Stream erneut.") : warning);
     }
 
+    boolean ready() { return ready; }
+
+    void record(boolean start) {
+        if (!start) recordings.stop(null);
+        else if (ready && video.encodedSize() != null) mux.record(video.encodedSize().toString());
+        else throw new IllegalStateException("Start");
+    }
+
     void change(String key,String value) throws Exception {
         if (!ready) throw new IllegalStateException("Start");
+        if ("record".equals(key) && ("1".equals(value) || "0".equals(value))) {
+            record("1".equals(value));
+            return;
+        }
         if (!key.equals("reset") && !controls.valid(key,value)) throw new IllegalArgumentException(key);
+        if (recordings.busy() && Arrays.asList("reset","camera","size","rate","bitrate","rotation","mirror").contains(key))
+            throw new IllegalStateException("Aufnahme läuft");
         warning = "";
         String old = controls.values.toString();
         try {
@@ -218,6 +235,7 @@ final class Studio {
     }
     private void failed(int id,String message) {
         if (id != generation || closed) return;
+        recordings.stop("Die Kamera wurde unterbrochen. Prüfe die letzte Aufnahme.");
         if (!recovering) {
             recovering = true;
             try {

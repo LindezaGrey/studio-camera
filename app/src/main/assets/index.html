@@ -54,6 +54,16 @@
           </button>
         </div>
       </div>
+      <div id="recorder">
+        <button id="record" aria-pressed="false">Lokal aufnehmen</button>
+        <span id="recordInfo"></span>
+      </div>
+      <p role="status" id="recordError" hidden></p>
+      <details id="library">
+        <summary><span>Aufnahmen <span id="fileCount"></span></span><small id="free"></small></summary>
+        <div id="fileList"></div>
+        <p id="fileMessage" role="status"></p>
+      </details>
       <div class="obs">
         <label for="url">OBS-Medienquelle</label>
         <div class="row"><input id="url" readonly spellcheck="false"><button class="primary" id="copy">Kopieren</button></div>
@@ -84,5 +94,11 @@
   <h2>Kamera zurücksetzen<span>?</span></h2>
   <p>Die Kamera übernimmt die Standardwerte. Die Mikrofonwahl bleibt erhalten.</p>
   <div class="row"><button id="cancel">Abbrechen</button><button id="accept" class="primary">Zurücksetzen</button></div>
+</dialog>
+<dialog id="remove">
+  <h2>Aufnahme löschen<span>?</span></h2>
+  <p id="removeText"></p>
+  <p>Prüfe zuerst deine Kopie. Die Datei wird dauerhaft vom Smartphone gelöscht.</p>
+  <div class="row"><button id="keep" autofocus>Abbrechen</button><button id="delete" class="primary">Löschen</button></div>
 </dialog>
 </html>

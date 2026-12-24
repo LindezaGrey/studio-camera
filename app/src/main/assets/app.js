@@ -6,6 +6,14 @@ let lastFrame = 0, lastTime = 0, lastAttempt = 0, requestId = 0;
 const fields = new Map();
 let rejectedUntil = 0;
 
+function timeout(ms) {
+  if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) return AbortSignal.timeout(ms);
+  if (typeof AbortController === 'undefined') return undefined;
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(),ms);
+  return controller.signal;
+}
+
 function status(message, style = '') {
   $('#status').textContent = message;
   $('#status').className = style;
@@ -48,15 +56,20 @@ function preview(data) {
   });
   player.attachMediaElement(video);
   player.load();
+  playPreview();
+}
+function offerPlayback() {
+  $('#overlay').hidden = true;
+  $('#restart').hidden = false;
+}
+function playPreview() {
+  const active = player;
   video.play().catch(e => {
-    if (e.name === 'NotAllowedError') {
-      $('#overlay').hidden = true;
-      $('#restart').hidden = false;
-    }
+    if (player === active && e.name === 'NotAllowedError') offerPlayback();
   });
 }
 video.onplaying = () => { $('#overlay').hidden = $('#restart').hidden = true; };
-$('#restart').onclick = () => video.play();
+$('#restart').onclick = playPreview;
 $('#full').onclick = () => video.requestFullscreen();
 $('#listen').onclick = () => {
   video.muted = !video.muted;
@@ -160,7 +173,7 @@ function build(data) {
   const open = new Set([...document.querySelectorAll('#controls details[open]')].map(d=>d.dataset.group));
   if (!schema) open.add('Quelle');
   fields.clear();
-  $('#controls').replaceChildren();
+  $('#controls').textContent = '';
   for (const f of data.fields) {
     if (!groups.has(f.group)) {
       const section = document.createElement('details');
@@ -177,18 +190,110 @@ function build(data) {
     createField(f,groups.get(f.group));
   }
 }
+let fileSchema, selectedFile;
+const locked = new Set(['camera','size','rate','bitrate','rotation','mirror']);
+function bytes(n) {
+  const scale = n >= 1e9 ? 1e9 : 1e6;
+  return (n/scale).toLocaleString('de-DE',{maximumFractionDigits:2})+(scale===1e9?' GB':' MB');
+}
+function clock(seconds) {
+  return [seconds/3600,seconds/60%60,seconds%60].map(n=>String(Math.floor(n)).padStart(2,'0')).join(':');
+}
+async function fileAction(action, file, button) {
+  button.disabled = true;
+  $('#fileMessage').textContent = '';
+  try {
+    const response = await fetch('/files',{method:'POST',headers:{
+      'X-Session':session, 'X-Field':action, 'X-Value':file.name
+    },signal:timeout(8000)});
+    if (!response.ok) throw Error();
+    if (action === 'download') {
+      const link = document.createElement('a');
+      link.href = (await response.json()).url;
+      link.download = file.name;
+      link.click();
+    } else {
+      await refresh();
+      $('#library summary').focus();
+    }
+  } catch {
+    $('#fileMessage').textContent = 'Prüfe die Verbindung und warte das Ende laufender Downloads ab. Versuche es erneut.';
+  } finally { button.disabled = false; }
+}
+function fileRow(file) {
+  const row = document.createElement('div'), label = document.createElement('strong');
+  const more = document.createElement('small'), actions = document.createElement('div');
+  row.className = 'take';
+  actions.className = 'actions';
+  const [,day,time,size] = file.name.split('-');
+  label.textContent = day.slice(6)+'.'+day.slice(4,6)+'.'+day.slice(0,4)+' · '+time.match(/../g).join(':');
+  more.textContent = size.replace('x',' × ')+' · '+bytes(file.bytes)+' · TS';
+  label.title = file.name;
+  label.append(more);
+  const download = document.createElement('button'), remove = document.createElement('button');
+  download.textContent = 'Herunterladen';
+  download.onclick = () => fileAction('download',file,download);
+  remove.textContent = 'Löschen';
+  remove.className = 'remove';
+  remove.onclick = () => {
+    selectedFile = file;
+    $('#removeText').textContent = file.name;
+    $('#remove').showModal();
+  };
+  actions.append(download,remove);
+  row.append(label,actions);
+  return row;
+}
+$('#keep').onclick = () => $('#remove').close();
+$('#delete').onclick = () => {
+  $('#remove').close();
+  fileAction('delete',selectedFile,$('#delete'));
+};
+$('#record').onclick = () => {
+  $('#record').disabled = true;
+  change('record',$('#record').getAttribute('aria-pressed')==='true' ? 0 : 1);
+};
+function recordings(data) {
+  const r = data.recording;
+  $('#free').textContent = bytes(r.free)+' frei';
+  $('#fileCount').textContent = '('+r.files.length+')';
+  const list = JSON.stringify(r.files);
+  if (list !== fileSchema) {
+    fileSchema = list;
+    $('#fileList').textContent = '';
+    $('#fileList').append(...r.files.map(fileRow));
+    if (!r.files.length) $('#fileList').textContent = 'Noch keine Aufnahmen auf dem Smartphone.';
+  }
+  const record = $('#record');
+  record.setAttribute('aria-pressed',String(r.active));
+  record.disabled = !data.ready || r.stopping || (!r.active && r.free <= r.reserve);
+  record.textContent = r.stopping ? 'Speichern …' : r.active ? 'Aufnahme stoppen' : 'Lokal aufnehmen';
+  const seconds = Math.max(0,r.free-r.reserve)*8/((+data.values.bitrate+.128)*1.04e6);
+  $('#recordInfo').textContent = r.active ? clock(r.elapsed/1000)+' · '+bytes(r.bytes)
+      : 'ca. '+clock(seconds)+' verfügbar';
+  $('#recordError').textContent = r.error || (r.free <= r.reserve ? 'Gib Speicherplatz auf dem Smartphone frei.' : '');
+  $('#recordError').hidden = !$('#recordError').textContent;
+}
+
 function render(data, force) {
   $('#pairError').textContent = '';
   $('#pair').hidden = true;
   $('#desk').hidden = false;
+  recordings(data);
   const next = JSON.stringify(data.fields);
   if (schema !== next) { build(data); schema = next; }
   const v = data.values;
   for (const [key,field] of fields) {
     field.box.hidden = !visible(key,v);
+    if (locked.has(key)) {
+      field.box.classList.toggle('locked',data.recording.active);
+      field.box.title = data.recording.active ? 'Beende zuerst die Aufnahme.' : '';
+      for (const control of field.box.querySelectorAll('input,select')) control.disabled = data.recording.active;
+    }
     if (force || !field.box.contains(document.activeElement)) field.update(v[key]);
   }
-  $('#controls').disabled = $('#reset').disabled = !data.ready;
+  $('#controls').disabled = !data.ready;
+  $('#reset').disabled = !data.ready || data.recording.active;
   status(data.ready ? 'Live' : 'Kamera startet …',data.ready ? 'live' : 'busy');
   showBattery(data.batteryPercent, data.charging);
   if (Date.now() >= rejectedUntil) warn(data.warning);
@@ -200,7 +305,7 @@ function render(data, force) {
     v.bitrate+' Mbit/s'
   ].filter(Boolean).join(' · ');
   $('#meter').value = Math.sqrt(data.level);
-  const url = location.origin + data.stream;
+  const url = (data.address ? 'http://'+data.address+':8080' : location.origin) + data.stream;
   if ($('#url').value !== url) $('#url').value = url;
   if (!data.ready) {
     $('#overlay').hidden = false;
@@ -208,6 +313,13 @@ function render(data, force) {
     return;
   }
   if (video.currentTime !== lastTime) { lastTime = video.currentTime; lastFrame = Date.now(); }
+  // A decoder can keep seeking in a live buffer without displaying a frame.
+  if (player && Date.now()-lastAttempt > 5000 && !$('#overlay').hidden) {
+    if (video.paused) offerPlayback();
+    else if (video.readyState < 2 && video.buffered.length && video.seeking) {
+      $('#overlay').textContent = 'Öffne die Vorschau in einem aktuellen Chrome oder Edge.';
+    }
+  }
   if (generation !== data.generation ||
       (player && $('#restart').hidden && Date.now()-lastFrame>5500 && Date.now()-lastAttempt>6000)) preview(data);
 }
@@ -227,7 +339,7 @@ async function refresh(key, value) {
     headers['X-Value'] = value;
   }
   try {
-    const response = await fetch('/api',{method:key?'POST':'GET',headers,signal:AbortSignal.timeout(8000)});
+    const response = await fetch('/api',{method:key?'POST':'GET',headers,signal:timeout(8000)});
     if (id !== requestId) return;
     if (response.status === 401) {
       sessionStorage.removeItem('studio');
@@ -253,16 +365,19 @@ async function refresh(key, value) {
     showBattery(null);
     status('Verbindung getrennt','busy');
     if (!$('#pair').hidden) $('#pairError').textContent = 'Prüfe die Verbindung zum Smartphone.';
-    $('#controls').disabled = $('#reset').disabled = true;
+    $('#controls').disabled = $('#reset').disabled = $('#record').disabled = true;
     warn('Prüfe den Stream auf dem Smartphone. Die Verbindung wird automatisch wiederhergestellt.');
   } finally { if (id === requestId) pending = false; }
 }
 function change(key,value) { refresh(key,String(value)); }
-$('#pair').onsubmit = async e => {
+$('#pair').onsubmit = e => {
   e.preventDefault();
+  pair({'X-Pin':$('#pin').value});
+};
+async function pair(headers) {
   $('#pair button').disabled = true;
   try {
-    const response = await fetch('/pair',{method:'POST',headers:{'X-Pin':$('#pin').value},signal:AbortSignal.timeout(6000)});
+    const response = await fetch('/pair',{method:'POST',headers,signal:timeout(6000)});
     if (!response.ok) {
       $('#pairError').textContent = response.status === 429 ? 'Warte 30 Sekunden und versuche es erneut.' : 'Prüfe die PIN auf dem Smartphone.';
       $('#pin').select();
@@ -297,4 +412,8 @@ async function poll() {
   await refresh();
   setTimeout(poll,document.hidden ? 3000 : 900);
 }
-poll();
+const local = new URLSearchParams(location.hash.slice(1)).get('local');
+if (local && location.hostname === '127.0.0.1') {
+  history.replaceState(null,'',location.pathname);
+  pair({'X-Local':local}).finally(poll);
+} else poll();

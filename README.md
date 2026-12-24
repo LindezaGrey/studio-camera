@@ -9,10 +9,22 @@ Studio Camera überträgt Bild und Ton vom Android-Smartphone an OBS. Die App be
 1. Kopiere die APK auf das Smartphone. Öffne sie im Dateimanager und bestätige die Installation. Erlaube bei Bedarf die Installation aus dieser Quelle.
 2. Verbinde Smartphone und OBS-Rechner mit demselben privaten Netzwerk. Lege das Smartphone für ein Querformatbild auf die Seite.
 3. Öffne **Studio Camera**. Tippe auf **Stream starten**. Erlaube den Zugriff auf die Kamera und für Ton auf das Mikrofon.
-4. Öffne die angezeigte HTTP-Adresse am Rechner in Chrome oder Edge. Gib die sechsstellige PIN ein.
+4. Öffne die angezeigte HTTP-Adresse am Rechner in Chrome oder Edge. Gib die sechsstellige PIN ein. Für die Vorschau auf dem Smartphone tippe direkt auf die Adresse in der App. Die App verbindet den Browser auf dem Smartphone automatisch.
 5. Tippe zum Beenden auf **Stream stoppen**. Damit schließt die App auch den Webserver.
 
 Nach der PIN-Eingabe zeigt die Webseite den Akkustand des Smartphones neben „Live“ an. Ein Blitz zeigt den Ladevorgang an. Im Akkubetrieb wird die Anzeige ab 20 % goldgelb und ab 10 % rot.
+
+Für den Start vom Homescreen halte eine freie Stelle gedrückt. Wähle **Widgets → Studio Camera**. Mit beiden Widgets kannst du den Stream starten und stoppen. Das große Widget zeigt zusätzlich die Adresse und öffnet die Vorschau.
+
+## Lokal aufnehmen
+
+1. Starte den Stream. Wähle in der App oder auf der Webseite **Lokal aufnehmen**.
+2. Tippe auf **Nur Aufnahme stoppen**, um den Stream weiter zu verwenden. **Stream und Aufnahme stoppen** speichert die Aufnahme und beendet auch den Webserver.
+3. Öffne bei laufendem Stream **Aufnahmen** auf der Webseite. Wähle **Herunterladen** und prüfe die Datei. Mit **Löschen** und einer Bestätigung entfernst du die Datei vom Smartphone.
+
+Das Smartphone speichert Bild und Ton vor der Übertragung als MPEG-Transportstrom (`.ts`). Bei einem WLAN-Ausfall läuft die Aufnahme weiter. Bei knappem Speicherplatz beendet die App die Aufnahme automatisch.
+
+Die Dateien bleiben nach dem Ausschalten im privaten Speicher der App. Nach dem nächsten Streamstart kannst du wieder darauf zugreifen. Sichere die Dateien vor der Deinstallation. Android löscht dabei die Aufnahmen. Wer sich mit der PIN verbindet, kann alle Aufnahmen herunterladen und löschen.
 
 ## OBS einrichten
 

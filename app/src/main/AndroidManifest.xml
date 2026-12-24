@@ -17,6 +17,15 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <activity android:name=".WidgetAction" android:exported="false"/>
+        <receiver android:name=".StudioWidget" android:label="Studio Camera · Kompakt" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_compact"/>
+        </receiver>
+        <receiver android:name=".StudioWidget$Wide" android:label="Studio Camera · Vorschau" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_wide"/>
+        </receiver>
         <service android:name=".StreamService" android:foregroundServiceType="camera|microphone" android:exported="false"/>
     </application>
 </manifest>

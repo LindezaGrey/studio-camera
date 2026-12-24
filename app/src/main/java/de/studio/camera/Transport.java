@@ -12,6 +12,15 @@ final class Transport {
     private final int[] continuity = new int[4097];
     private final Set<Client> clients = new HashSet<>();
     private boolean closed, keyRequested;
+    private final Recordings recordings;
+
+    Transport(Recordings recordings) { this.recordings = recordings; }
+
+    synchronized void record(String size) {
+        if (closed || recordings.busy()) return;
+        recordings.start(size);
+        keyRequested = true;
+    }
     private long lastKeyRequestUs;
     private final long epoch = System.nanoTime();
     long nowUs() { return (System.nanoTime() - epoch) / 1000 + 1_000_000; }
@@ -33,7 +42,7 @@ final class Transport {
     }
     // Coalesce requests so a slow viewer cannot force every frame to be an IDR.
     synchronized boolean takeKeyRequest() {
-        if (!keyRequested || clients.isEmpty()) return false;
+        if (!keyRequested || (clients.isEmpty() && !recordings.busy())) return false;
         long now = nowUs();
         if (now - lastKeyRequestUs < 250_000) return false;
         lastKeyRequestUs = now;
@@ -67,7 +76,7 @@ final class Transport {
     }
 
     synchronized void send(boolean video, boolean key, long timeUs, byte[] payload) {
-        if (clients.isEmpty()) return;
+        if (closed || (clients.isEmpty() && !recordings.busy())) return;
         int pid = video ? VIDEO : AUDIO;
         long pts = timeUs * 9 / 100;
         ByteArrayOutputStream out = new ByteArrayOutputStream(payload.length + 1024);
@@ -106,6 +115,7 @@ final class Transport {
             offset += length;
         }
         Chunk chunk = new Chunk(out.toByteArray(), nowUs());
+        recordings.offer(chunk.data(), key);
         if (key) keyRequested = false;
         for (Client client : clients) {
             // Drop only this client's backlog. Resume with complete video and audio.
